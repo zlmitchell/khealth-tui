@@ -7,7 +7,8 @@ A terminal dashboard of **health checks that k9s/kubectl don't give you**, for u
 Two sources, one screen:
 
 - **kubeconfig** - nodes, workloads, events, storage, `/readyz`, control-plane flags, kubelet `configz`, Helm release secrets, rke2 `HelmChart`/`ETCDSnapshotFile`, Rancher agents
-- **SSH to the nodes** (optional, recommended) - live CPU/memory/disks/inodes, systemd units, NTP, certificate expiry, sysctls and file modes, `registries.yaml` vs what containerd applied, images and airgap tarballs, journal logs, and on the servers the full etcd picture
+- **TLS handshakes** - the certificate every node's kubelet serves, and on the servers the apiserver's and the rke2 supervisor's, so certificate expiry is checked on every node even without SSH
+- **SSH to the nodes** (optional, recommended) - live CPU/memory/disks/inodes, systemd units, NTP, certificate expiry of every certificate file (and kubeadm's kubeconfig-embedded ones), sysctls and file modes, `registries.yaml` vs what containerd applied, images and airgap tarballs, journal logs, and on the servers the full etcd picture
 
 ## Why
 

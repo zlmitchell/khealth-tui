@@ -64,8 +64,10 @@ perf:                             # the tool's own footprint (docs/PERFORMANCE.m
   watch_cache: true               # list with resourceVersion=0: served from the apiserver watch cache, no etcd quorum read
   protobuf: true                  # protobuf instead of JSON for typed lists (3-4x fewer bytes, cheaper for the apiserver)
   discovery_ttl: 5m               # cache API discovery + CRD definitions between refreshes (0 = every cycle)
-  configz_ttl: 10m                # cache the per-node kubelet configz (0 = every cycle)
+  configz_ttl: 10m                # cache the per-node kubelet configz and served certificates (0 = every cycle)
   denied_ttl: 10m                 # do not retry API calls the token was refused (403) or that do not exist for this long (R retries)
+  served_certs: true              # TLS handshake to each node's kubelet (10250), and on control-plane nodes the apiserver and rke2 supervisor (9345),
+                                  # to check the certificate each one serves, without SSH; false if connections from here to node ports are unwanted
 
 export:                           # e writes the findings report (JSON + XLSX, one sheet per benchmark); tools/findings -json/-xlsx headlessly
   dir: ""                         # directory for khealth-<context>-<timestamp>.json/.xlsx (--export-dir; default: the current directory)

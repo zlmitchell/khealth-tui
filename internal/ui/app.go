@@ -394,7 +394,7 @@ type apiFailoverMsg struct {
 // New creates the application model.
 func New(cfg config.Config) (*App, error) {
 	client, err := k8s.NewWithOptions(cfg.Kubeconfig, cfg.Context, k8s.Options{
-		WatchCache: cfg.Perf.WatchCache, Protobuf: cfg.Perf.Protobuf, DiscoveryTTL: cfg.Perf.DiscoveryTTL, ConfigzTTL: cfg.Perf.ConfigzTTL, DeniedTTL: cfg.Perf.DeniedTTL,
+		WatchCache: cfg.Perf.WatchCache, Protobuf: cfg.Perf.Protobuf, DiscoveryTTL: cfg.Perf.DiscoveryTTL, ConfigzTTL: cfg.Perf.ConfigzTTL, DeniedTTL: cfg.Perf.DeniedTTL, ServedCerts: cfg.Perf.ServedCerts,
 	})
 	if err != nil {
 		return nil, err
@@ -2061,7 +2061,7 @@ func (a *App) switchContext(c k8s.ContextInfo) tea.Cmd {
 		kubeconfig = c.File
 	}
 	client, err := k8s.NewWithOptions(kubeconfig, c.Name, k8s.Options{
-		WatchCache: a.cfg.Perf.WatchCache, Protobuf: a.cfg.Perf.Protobuf, DiscoveryTTL: a.cfg.Perf.DiscoveryTTL, ConfigzTTL: a.cfg.Perf.ConfigzTTL, DeniedTTL: a.cfg.Perf.DeniedTTL,
+		WatchCache: a.cfg.Perf.WatchCache, Protobuf: a.cfg.Perf.Protobuf, DiscoveryTTL: a.cfg.Perf.DiscoveryTTL, ConfigzTTL: a.cfg.Perf.ConfigzTTL, DeniedTTL: a.cfg.Perf.DeniedTTL, ServedCerts: a.cfg.Perf.ServedCerts,
 	})
 	if err != nil {
 		a.setStatus("context " + c.Name + ": " + err.Error())

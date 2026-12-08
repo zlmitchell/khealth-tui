@@ -11,6 +11,7 @@ import (
 	"github.com/zlmitchell/khealth-tui/internal/checks"
 	"github.com/zlmitchell/khealth-tui/internal/distro"
 	"github.com/zlmitchell/khealth-tui/internal/k8s"
+	"github.com/zlmitchell/khealth-tui/internal/nodeinfo"
 	"github.com/zlmitchell/khealth-tui/internal/strutil"
 )
 
@@ -171,7 +172,14 @@ func (a *App) nodeDetail(name string) (string, []string) {
 	capRows = append(capRows, []string{"images (API)", "-", "-", fmt.Sprintf("%d cached on node", len(n.Status.Images))})
 	table([]column{{title: "RESOURCE"}, {title: "ALLOCATABLE", right: true}, {title: "REQUESTED"}, {title: "USED"}}, capRows)
 
+	certTable := func() {
+		if rows := a.nodeCertRows(name, ni); len(rows) > 0 {
+			add("", styleTitle.Render("Certificates")+styleDim.Render("  file = read over SSH, served = what the endpoint presents in a TLS handshake"))
+			table([]column{{title: "CERTIFICATE"}, {title: "SOURCE"}, {title: "EXPIRES"}, {title: "LEFT", right: true}}, rows)
+		}
+	}
 	if !hasSSH {
+		certTable()
 		return "Node " + name, out
 	}
 
@@ -358,32 +366,7 @@ func (a *App) nodeDetail(name string) (string, []string) {
 	}
 
 	// ---- certificates ----
-	if len(ni.Certs) > 0 {
-		add("", styleTitle.Render("Certificates"))
-		certs := append([]struct{}{}, nil...)
-		_ = certs
-		sorted := make([]int, len(ni.Certs))
-		for i := range sorted {
-			sorted[i] = i
-		}
-		sort.Slice(sorted, func(i, j int) bool { return ni.Certs[sorted[i]].NotAfter.Before(ni.Certs[sorted[j]].NotAfter) })
-		var rows [][]string
-		for _, i := range sorted {
-			c := ni.Certs[i]
-			left := time.Until(c.NotAfter)
-			txt := fmt.Sprintf("%dd", int(left.Hours()/24))
-			switch {
-			case left <= 0:
-				txt = styleCrit.Render("EXPIRED")
-			case left < thr.CertExpiryWarn:
-				txt = styleWarn.Render(txt)
-			default:
-				txt = styleOK.Render(txt)
-			}
-			rows = append(rows, []string{c.Path, c.NotAfter.Format("2006-01-02"), txt})
-		}
-		table([]column{{title: "FILE"}, {title: "EXPIRES"}, {title: "LEFT", right: true}}, rows)
-	}
+	certTable()
 
 	// ---- sysctls ----
 	if len(ni.Sysctl) > 0 {
@@ -417,6 +400,78 @@ func (a *App) nodeDetail(name string) (string, []string) {
 		table([]column{{title: "FLAG"}, {title: "VALUE"}}, rows)
 	}
 	return "Node " + name, out
+}
+
+// nodeCert is one certificate of a node: a file the SSH config tier read,
+// or what one of its endpoints served (k8s.ServedCert).
+type nodeCert struct {
+	what, source string
+	notAfter     time.Time
+	err          string // the endpoint did not answer
+}
+
+// nodeCerts are the node's certificates, soonest expiry first, endpoints
+// that did not answer last.
+func (a *App) nodeCerts(name string, ni *nodeinfo.Info) []nodeCert {
+	var out []nodeCert
+	if ni != nil && ni.Err == nil {
+		for _, c := range ni.Certs {
+			out = append(out, nodeCert{what: c.Path, source: "file", notAfter: c.NotAfter})
+		}
+	}
+	if a.snap != nil {
+		for _, sc := range a.snap.ServedCerts {
+			if sc.Node == name {
+				out = append(out, nodeCert{what: sc.Component + " " + sc.Addr, source: "served", notAfter: sc.NotAfter, err: sc.Err})
+			}
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if (out[i].err == "") != (out[j].err == "") {
+			return out[i].err == ""
+		}
+		return out[i].notAfter.Before(out[j].notAfter)
+	})
+	return out
+}
+
+// certLeft renders the time left on a certificate against the thresholds.
+func (a *App) certLeft(notAfter time.Time) string {
+	left := notAfter.Sub(a.clock())
+	txt := fmt.Sprintf("%dd", int(left.Hours()/24))
+	switch {
+	case left <= 0:
+		return styleCrit.Render("EXPIRED")
+	case left < 7*24*time.Hour:
+		return styleCrit.Render(txt)
+	case left < a.cfg.Thresholds.CertExpiryWarn:
+		return styleWarn.Render(txt)
+	}
+	return styleOK.Render(txt)
+}
+
+// nodeCertRows is the node detail's certificate table.
+func (a *App) nodeCertRows(name string, ni *nodeinfo.Info) [][]string {
+	var rows [][]string
+	for _, c := range a.nodeCerts(name, ni) {
+		if c.err != "" {
+			rows = append(rows, []string{c.what, c.source, styleDim.Render("no answer: " + trunc(strutil.FirstLine(c.err), 60)), "-"})
+			continue
+		}
+		rows = append(rows, []string{c.what, c.source, c.notAfter.Format("2006-01-02"), a.certLeft(c.notAfter)})
+	}
+	return rows
+}
+
+// soonestCert is the Nodes tab's CERT cell: the time left on the node's
+// first certificate to expire, "-" while none is known.
+func (a *App) soonestCert(name string) string {
+	for _, c := range a.nodeCerts(name, a.nodes[name]) {
+		if c.err == "" && !c.notAfter.IsZero() {
+			return a.certLeft(c.notAfter)
+		}
+	}
+	return styleDim.Render("-")
 }
 
 func nanIf(ok bool, v float64) float64 {

@@ -50,11 +50,16 @@ type Options struct {
 	// API type does not exist (404 on a list), is not retried for this long
 	// (R resets it); the cached error is still reported every cycle.
 	DeniedTTL time.Duration
+	// ServedCerts reads the certificate each node's kubelet (and a
+	// control-plane node's apiserver and rke2 supervisor) presents, with a
+	// direct TLS handshake from where khealth runs (servedcerts.go); each
+	// answer is cached for ConfigzTTL.
+	ServedCerts bool
 }
 
 // DefaultOptions are what khealth uses unless configured otherwise.
 func DefaultOptions() Options {
-	return Options{WatchCache: true, Protobuf: true, DiscoveryTTL: 5 * time.Minute, ConfigzTTL: 10 * time.Minute, DeniedTTL: 10 * time.Minute}
+	return Options{WatchCache: true, Protobuf: true, DiscoveryTTL: 5 * time.Minute, ConfigzTTL: 10 * time.Minute, DeniedTTL: 10 * time.Minute, ServedCerts: true}
 }
 
 // Client bundles the typed and dynamic clients for one kubeconfig context.
@@ -76,6 +81,7 @@ type Client struct {
 	discovery   []CRDInfo
 	discoveryAt time.Time
 	configz     map[string]configzEntry
+	served      map[string]servedEntry // "component|host:port" -> the last handshake
 	helmFP      string
 	helmCache   []HelmRelease
 	denied      map[string]deniedEntry
@@ -166,6 +172,7 @@ func (c *Client) ResetDenied() {
 	c.denied = nil
 	c.lhSettings, c.lhEngines = nil, nil
 	c.webhooksAt, c.csrsAt = time.Time{}, time.Time{}
+	c.served = nil
 	c.cacheMu.Unlock()
 }
 

@@ -210,10 +210,23 @@ done
 if [ "__CONFIG__" = 1 ]; then
 sec CERTS
 if command -v openssl >/dev/null 2>&1; then
-  for f in "$RKE2_DD"/server/tls/*.crt "$RKE2_DD"/server/tls/etcd/*.crt "$RKE2_DD"/agent/*.crt "$K3S_DD"/server/tls/*.crt "$K3S_DD"/agent/*.crt /etc/kubernetes/pki/*.crt /etc/kubernetes/pki/etcd/*.crt /var/lib/kubelet/pki/kubelet.crt /var/lib/kubelet/pki/kubelet-client-current.pem /var/lib/kubelet/pki/kubelet-server-current.pem /etc/ssl/etcd/ssl/*.pem; do
+  # server/tls/*/ = etcd/ and the kube-controller-manager/ and
+  # kube-scheduler/ serving certificates
+  for f in "$RKE2_DD"/server/tls/*.crt "$RKE2_DD"/server/tls/*/*.crt "$RKE2_DD"/agent/*.crt "$K3S_DD"/server/tls/*.crt "$K3S_DD"/server/tls/*/*.crt "$K3S_DD"/agent/*.crt /etc/kubernetes/pki/*.crt /etc/kubernetes/pki/etcd/*.crt /var/lib/kubelet/pki/kubelet.crt /var/lib/kubelet/pki/kubelet-client-current.pem /var/lib/kubelet/pki/kubelet-server-current.pem /etc/ssl/etcd/ssl/*.pem; do
     [ -f "$f" ] || continue
-    case "$f" in *-key.pem) continue;; esac
+    case "$f" in *-key.pem|*/temporary-certs/*) continue;; esac
     e=$(openssl x509 -enddate -noout -in "$f" 2>/dev/null | sed 's/^notAfter=//')
+    [ -n "$e" ] && echo "$f|$e"
+  done
+  # kubeadm embeds the client certificates of admin.conf, super-admin.conf,
+  # controller-manager.conf and scheduler.conf (and kubelet.conf until its
+  # first rotation) in the kubeconfig: a year after kubeadm init they expire
+  # with no file under pki/ to show it
+  for f in /etc/kubernetes/admin.conf /etc/kubernetes/super-admin.conf /etc/kubernetes/controller-manager.conf /etc/kubernetes/scheduler.conf /etc/kubernetes/kubelet.conf; do
+    [ -f "$f" ] || continue
+    d=$(sed -n 's/^[[:space:]]*client-certificate-data:[[:space:]]*//p' "$f" | head -1 | tr -d "\"' ")
+    [ -n "$d" ] || continue
+    e=$(printf '%s' "$d" | base64 -d 2>/dev/null | openssl x509 -enddate -noout 2>/dev/null | sed 's/^notAfter=//')
     [ -n "$e" ] && echo "$f|$e"
   done
 fi

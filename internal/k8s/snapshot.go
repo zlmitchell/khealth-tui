@@ -70,6 +70,11 @@ type Snapshot struct {
 	KubeletConfigs map[string]map[string]any
 	KubeletCfgErr  string
 
+	// ServedCerts are the certificates the kubelets, apiservers and rke2
+	// supervisors present in a TLS handshake (servedcerts.go); nil when
+	// Options.ServedCerts is off.
+	ServedCerts []ServedCert
+
 	// PVCUsage is filesystem usage of mounted PVCs from kubelet stats/summary,
 	// keyed by "namespace/claim".
 	PVCUsage    map[string]VolumeUsage
@@ -682,6 +687,18 @@ func (c *Client) Fetch(ctx context.Context) *Snapshot {
 	// rule for every node: once refused, no node is asked again until the
 	// DeniedTTL passes (the cached error is still shown).
 	var kwg sync.WaitGroup
+	if c.Opts.ServedCerts {
+		// direct handshakes, no API traffic: they run alongside the proxied
+		// kubelet calls below
+		kwg.Add(1)
+		go func() {
+			defer kwg.Done()
+			served := c.servedCerts(ctx, servedCertTargets(s))
+			mu.Lock()
+			s.ServedCerts = served
+			mu.Unlock()
+		}()
+	}
 	sem := make(chan struct{}, 6)
 	cfgDenied, cfgOK := c.Denied("nodes/proxy configz")
 	statsDenied, statsOK := c.Denied("nodes/proxy stats")

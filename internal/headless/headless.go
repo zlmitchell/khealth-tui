@@ -94,7 +94,7 @@ func Run(ctx context.Context, cfg config.Config, o Options) (*Result, error) {
 	if log == nil {
 		log = io.Discard
 	}
-	opts := k8s.Options{WatchCache: cfg.Perf.WatchCache, Protobuf: cfg.Perf.Protobuf, DiscoveryTTL: cfg.Perf.DiscoveryTTL, ConfigzTTL: cfg.Perf.ConfigzTTL, DeniedTTL: cfg.Perf.DeniedTTL}
+	opts := k8s.Options{WatchCache: cfg.Perf.WatchCache, Protobuf: cfg.Perf.Protobuf, DiscoveryTTL: cfg.Perf.DiscoveryTTL, ConfigzTTL: cfg.Perf.ConfigzTTL, DeniedTTL: cfg.Perf.DeniedTTL, ServedCerts: cfg.Perf.ServedCerts}
 	client, err := k8s.NewWithOptions(cfg.Kubeconfig, cfg.Context, opts)
 	if err != nil {
 		return nil, err

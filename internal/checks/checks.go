@@ -225,6 +225,7 @@ func Evaluate(in Input) []Finding {
 	}
 	evalAddresses(in, add) // node-ip pinned to a gone address, server: pointing at one (address.go)
 	evalClocks(in, add)
+	evalServedCerts(in, add) // the certificates the kubelets / apiservers / supervisors present, SSH or not (certs.go)
 	for name, ni := range in.Nodes {
 		if ni == nil {
 			continue
@@ -310,7 +311,7 @@ func Evaluate(in Input) []Finding {
 		for _, c := range ni.Certs {
 			left := c.NotAfter.Sub(in.Now)
 			renew := nv.CertRenew
-			if strings.HasSuffix(c.Path, "ca.crt") {
+			if isCACert(c.Path) {
 				// CAs are never renewed by a restart or certs renew
 				renew = "a CA certificate: nothing renews it automatically; rotate the CA (rke2/k3s certificate rotate-ca, kubeadm: the manual CA rotation procedure) and redistribute it to every client"
 			}

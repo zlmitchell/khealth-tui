@@ -150,6 +150,11 @@ type Perf struct {
 	// DeniedTTL: API calls the token is refused (403) or whose resource type
 	// does not exist are not retried for this long (R retries them).
 	DeniedTTL time.Duration `yaml:"denied_ttl"`
+	// ServedCerts connects to every node's kubelet (and a control-plane
+	// node's apiserver and rke2 supervisor) for the certificate it serves,
+	// cached for ConfigzTTL; false where connections from this machine to
+	// the node ports are unwanted.
+	ServedCerts bool `yaml:"served_certs"`
 }
 
 // Actions configures the (opt-out) mutating operations run through CLIs.
@@ -313,7 +318,7 @@ func Default() Config {
 			Nice:              true,
 			Backoff:           true,
 		},
-		Perf:    Perf{WatchCache: true, Protobuf: true, DiscoveryTTL: 5 * time.Minute, ConfigzTTL: 10 * time.Minute, DeniedTTL: 10 * time.Minute},
+		Perf:    Perf{WatchCache: true, Protobuf: true, DiscoveryTTL: 5 * time.Minute, ConfigzTTL: 10 * time.Minute, DeniedTTL: 10 * time.Minute, ServedCerts: true},
 		Etcd:    Etcd{MaxBackupAge: 24 * time.Hour},
 		Helm:    Helm{CheckUpdates: true, UseHelmRepos: true, Timeout: 15 * time.Second},
 		Logs:    Logs{Lines: 400, Since: "-24h"},

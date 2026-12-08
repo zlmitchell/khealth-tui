@@ -7,6 +7,10 @@ Done (2026-09):
 * registry reachability - every `registries.yaml` endpoint and its token realm probed with `curl`, plus a `crictl pull` dry run per registry through containerd (images tier)
 * CSI backend health - Longhorn (volumes, replicas, nodes, disks, backups, orphans, settings; live-tested with node partitions, instance-manager and replica loss, hung RWX exports, backup failures), Trident (backends with their pools and policies, StorageClass resolution, backend configs, orchestrator, nodes, publications) and Rook-Ceph (cluster health, pools) via their CRDs, VolumeAttachments for every driver, node-side stale devices and hung mounts, a per-volume detail on the Storage tab
 
+Done (2026-12):
+
+* certificate expiry on every node without SSH - a TLS handshake reads what each kubelet, apiserver and rke2 supervisor serves (`perf.served_certs`), reported where the files read over SSH do not already show it, or when the running process serves an older certificate than the renewed file on disk; the SSH scan also reads the rke2/k3s `server/tls/*/` subdirectories and kubeadm's kubeconfig-embedded client certificates; the Nodes tab has a CERT column
+
 Partly done:
 
 * CSI backend health - Trident is live-tested up to the backend (no ONTAP for provisioning); Trident Protect, CSI VolumeSnapshots and the NFS CSI driver are live-tested; Rook-Ceph is live-tested for RBD (CephFS / object stores from the schema); Portworx and vSphere CNS still only get the generic controller/node-plugin/attachment checks; Longhorn v2 data engine, backing images and system backups are not read
@@ -14,7 +18,6 @@ Partly done:
 
 Open:
 
-* certificate expiry from the API server endpoint itself (TLS dial), kubelet serving certs via CSR state (today: on-disk certificates from the config tier)
 * CNI: `NetworkUnavailable` history beyond the last transition (event timeline), probes from inside a pod namespace (NetworkPolicy effects) - the node-side probes cover the overlay, DNS and service paths
 * image signature/SBOM presence
 * Helm: drift between HelmChartConfig and rendered values, charts pinned to deprecated APIs
