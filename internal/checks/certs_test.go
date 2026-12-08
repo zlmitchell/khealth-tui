@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -100,6 +101,61 @@ func TestServedKubeletHintUpstream(t *testing.T) {
 	}
 	if f := findingWith(fs, SevCrit, "node", "10.0.0.6:10250"); f == nil || !strings.Contains(f.Hint, "certificate approve") {
 		t.Errorf("serverTLSBootstrap kubelet certificate: %+v", f)
+	}
+}
+
+// The apiserver's client certificate histogram: a copied kubeconfig with an
+// old certificate (an Argo CD cluster secret) shows up only here.
+func TestClientCertMetric(t *testing.T) {
+	now := time.Now()
+	le := []float64{0, 86400, 604800, 2592000, 7776000, 31104000, math.Inf(1)}
+	in := func(count, growth []float64, warn time.Duration) Input {
+		i := servedInput(now, "rke2")
+		i.Cfg.Thresholds.CertExpiryWarn = warn
+		m := &k8s.APIMetrics{At: now, Started: now.Add(-50 * time.Hour), ClientCerts: &k8s.CertExpiryHistogram{Le: le, Count: count, New: growth}}
+		if growth != nil {
+			m.Since = 15 * time.Minute
+		}
+		i.Snap.APIMetrics = m
+		return i
+	}
+	get := func(i Input) *Finding {
+		for _, f := range Evaluate(i) {
+			if f.Object == "client-certificates" {
+				return &f
+			}
+		}
+		return nil
+	}
+	month := 30 * 24 * time.Hour
+
+	// only certificates with more than 30d left: nothing at the default
+	// threshold, a warning when it is 90d
+	far := []float64{0, 0, 0, 0, 432, 9000, 9500}
+	if f := get(in(far, nil, month)); f != nil {
+		t.Errorf("61 days left is not within 30d: %+v", f)
+	}
+	f := get(in(far, nil, 90*24*time.Hour))
+	if f == nil || f.Severity != SevWarn || !strings.Contains(f.Message, "432 requests since the apiserver started 2d") || !strings.Contains(f.Message, "within 90d of expiry") || !strings.Contains(f.Hint, "X509SHA256") || !strings.Contains(f.Hint, "/etc/rancher/rke2/rke2.yaml") {
+		t.Errorf("first scrape, 90d threshold: %+v", f)
+	}
+
+	// a certificate with at most 7d left is critical, and the message
+	// names the closest bucket
+	near := []float64{0, 0, 3, 40, 432, 9000, 9500}
+	if f := get(in(near, nil, month)); f == nil || f.Severity != SevCrit || !strings.Contains(f.Message, "40 requests") || !strings.Contains(f.Message, "the closest with at most 7d left") {
+		t.Errorf("first scrape, 7d: %+v", f)
+	}
+	// later scrapes: still in use -> severity from the recent requests
+	if f := get(in(near, []float64{0, 0, 0, 6, 6, 50, 60}, month)); f == nil || f.Severity != SevWarn || !strings.Contains(f.Message, "6 of them in the last 15m") {
+		t.Errorf("recent use within 30d only: %+v", f)
+	}
+	// not used since the previous scrape: info, the client may be fixed
+	if f := get(in(near, []float64{0, 0, 0, 0, 0, 50, 60}, month)); f == nil || f.Severity != SevInfo || !strings.Contains(f.Message, "none in the last 15m") {
+		t.Errorf("no recent use: %+v", f)
+	}
+	if f := get(in([]float64{2, 2, 2, 2, 2, 2, 2}, nil, month)); f == nil || f.Severity != SevCrit || !strings.Contains(f.Message, "some already expired") {
+		t.Errorf("le=0 bucket: %+v", f)
 	}
 }
 

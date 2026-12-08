@@ -108,6 +108,75 @@ func evalServedCerts(in Input, add func(Severity, string, string, string, string
 	}
 }
 
+// evalClientCertMetric reports client certificates close to expiry that
+// requests were authenticated with, from the answering apiserver's
+// apiserver_client_certificate_expiration_seconds histogram: what the
+// KubeClientCertificateExpiration alert fires on. Besides the nodes' own
+// client certificates (the file findings), it catches what no file on a
+// node shows: a kubeconfig copied before the certificates were renewed -
+// an Argo CD cluster secret built from the admin kubeconfig, CI, a
+// workstation - which keeps its old certificate until it expires.
+//
+// The first scrape only has the counts since the apiserver started; later
+// ones also have the growth since the previous scrape, and a certificate
+// that was not used in that window drops to info.
+func evalClientCertMetric(in Input, add func(Severity, string, string, string, string)) {
+	m := in.Snap.APIMetrics
+	if m == nil || m.ClientCerts == nil {
+		return
+	}
+	h := m.ClientCerts
+	w := h.Bucket(in.Cfg.Thresholds.CertExpiryWarn)
+	if w < 0 || h.Count[w] == 0 {
+		return
+	}
+	since := "since the apiserver started"
+	if !m.Started.IsZero() {
+		since += " " + strutil.HumanDur(in.Now.Sub(m.Started)) + " ago"
+	}
+	counts, sev := h.Count, SevWarn
+	var recent string
+	if h.New != nil {
+		if h.New[w] > 0 {
+			counts = h.New
+			recent = fmt.Sprintf(", %.0f of them in the last %s", h.New[w], strutil.HumanDur(m.Since))
+		} else {
+			sev = SevInfo
+			recent = fmt.Sprintf(", none in the last %s", strutil.HumanDur(m.Since))
+		}
+	}
+	t := h.Tightest(counts[:w+1])
+	left := "within " + bucketDur(h.Le[w]) + " of expiry"
+	switch {
+	case h.Le[t] <= 0:
+		left += " (some already expired)"
+	case t < w:
+		left += " (the closest with at most " + bucketDur(h.Le[t]) + " left)"
+	}
+	if sev == SevWarn && h.Le[t] <= (7*24*time.Hour).Seconds() {
+		sev = SevCrit
+	}
+	admin := map[string]string{"rke2": "/etc/rancher/rke2/rke2.yaml", "k3s": "/etc/rancher/k3s/k3s.yaml", "kubeadm": "/etc/kubernetes/admin.conf"}[in.Snap.Distribution]
+	if admin == "" {
+		admin = "the admin kubeconfig"
+	}
+	add(sev, "security", "client-certificates",
+		fmt.Sprintf("%.0f requests %s were authenticated with a client certificate %s%s (apiserver_client_certificate_expiration_seconds, what KubeClientCertificateExpiration fires on)", h.Count[w], since, left, recent),
+		"a node's own client certificates are in the node findings; otherwise a kubeconfig copied before the certificates were renewed (an Argo CD cluster secret built from "+admin+", CI, a workstation) still presents the old one. The audit log names it: every x509 request carries user.extra authentication.kubernetes.io/credential-id = X509SHA256=<fingerprint>; a fingerprint that matches none of the current client certificates is the copy (docs/CERTIFICATES.md has the query). Give that client a fresh kubeconfig, or for Argo CD a ServiceAccount token (argocd cluster add) instead of the admin certificate")
+}
+
+// bucketDur renders a histogram bound in seconds: 30m, 2h, 7d.
+func bucketDur(sec float64) string {
+	s := int64(sec)
+	switch {
+	case s >= 86400 && s%86400 == 0:
+		return fmt.Sprintf("%dd", s/86400)
+	case s >= 3600 && s%3600 == 0:
+		return fmt.Sprintf("%dh", s/3600)
+	}
+	return fmt.Sprintf("%dm", s/60)
+}
+
 // servedVocab is the node's distribution wording, else the cluster's.
 func servedVocab(in Input, ni *nodeinfo.Info) distro.Vocab {
 	if ni != nil && ni.Dist != "" && ni.Dist != "unknown" {

@@ -9,7 +9,7 @@ Done (2026-09):
 
 Done (2026-12):
 
-* certificate expiry on every node without SSH - a TLS handshake reads what each kubelet, apiserver and rke2 supervisor serves (`perf.served_certs`), reported where the files read over SSH do not already show it, or when the running process serves an older certificate than the renewed file on disk; the SSH scan also reads the rke2/k3s `server/tls/*/` subdirectories and kubeadm's kubeconfig-embedded client certificates; the Nodes tab has a CERT column
+* certificate expiry on every node without SSH - a TLS handshake reads what each kubelet, apiserver and rke2 supervisor serves (`perf.served_certs`), reported where the files read over SSH do not already show it, or when the running process serves an older certificate than the renewed file on disk; the SSH scan also reads the rke2/k3s `server/tls/*/` subdirectories and kubeadm's kubeconfig-embedded client certificates; the Nodes tab has a CERT column; the apiserver's `apiserver_client_certificate_expiration_seconds` histogram (the KubeClientCertificateExpiration alert) catches clients presenting a copied, never-renewed certificate, with the audit log query that names them in [CERTIFICATES.md](CERTIFICATES.md)
 
 Partly done:
 

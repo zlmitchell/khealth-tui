@@ -225,7 +225,8 @@ func Evaluate(in Input) []Finding {
 	}
 	evalAddresses(in, add) // node-ip pinned to a gone address, server: pointing at one (address.go)
 	evalClocks(in, add)
-	evalServedCerts(in, add) // the certificates the kubelets / apiservers / supervisors present, SSH or not (certs.go)
+	evalServedCerts(in, add)      // the certificates the kubelets / apiservers / supervisors present, SSH or not (certs.go)
+	evalClientCertMetric(in, add) // client certificates near expiry that requests authenticate with (certs.go)
 	for name, ni := range in.Nodes {
 		if ni == nil {
 			continue

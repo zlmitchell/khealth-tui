@@ -100,6 +100,7 @@ khealth --analyze bundle.tar.gz --tui     # the bundle in the TUI: every tab, th
 - [ARCHITECTURE.md](docs/ARCHITECTURE.md) - the update loop, tab-driven collection, repository layout
 - [PERFORMANCE.md](docs/PERFORMANCE.md) - measured footprint, what keeps it small, knobs
 - [REFRESH.md](docs/REFRESH.md) - refresh tiers and tuning
+- [CERTIFICATES.md](docs/CERTIFICATES.md) - where certificate expiry is read from, and finding the client behind KubeClientCertificateExpiration (audit log + Argo CD queries)
 - [FAPOLICYD.md](docs/FAPOLICYD.md) - running the probes on fapolicyd-hardened hosts
 - [ROADMAP.md](docs/ROADMAP.md) - done, partly done, open
 
