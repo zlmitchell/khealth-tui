@@ -1,3 +1,16 @@
+# [1.5.0](https://github.com/zlmitchell/khealth-tui/compare/v1.4.2...v1.5.0) (2026-12-10)
+
+
+### Bug Fixes
+
+* mask registry logins in containerd's hosts.toml ([a736fe1](https://github.com/zlmitchell/khealth-tui/commit/a736fe1b5e76aadba6727b855febe640e2cc835b))
+
+
+### Features
+
+* certificate expiry on every node, with or without SSH ([aeceaf4](https://github.com/zlmitchell/khealth-tui/commit/aeceaf40eb547ad59db7ed9ee9cebc1050cca9f3))
+* flag clients presenting a near-expiry client certificate ([259ca0a](https://github.com/zlmitchell/khealth-tui/commit/259ca0a47a097f3ad30f2fa4ca1892d065026a46))
+
 ## [1.4.2](https://github.com/zlmitchell/khealth-tui/compare/v1.4.1...v1.4.2) (2026-11-02)
 
 
