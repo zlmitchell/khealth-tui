@@ -97,3 +97,54 @@ func TestScrubLog(t *testing.T) {
 		t.Errorf("scrubbed too much or too little:\n%s", got)
 	}
 }
+
+// containerd's TOML (config.toml, certs.d/*/hosts.toml) reaches the CONTAINERDREG
+// section and the gather bundle through masktoml. Registry logins hide as CRI
+// auth keys, quoted keys, or in a [host."..".header] table, whose Authorization
+// can span lines; the endpoints, TLS settings and section names stay readable.
+func TestMaskTOML(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs a POSIX sh")
+	}
+	if _, err := exec.LookPath("sh"); err != nil {
+		t.Skip("no sh")
+	}
+	toml := `[plugins."io.containerd.grpc.v1.cri".registry.configs."harbor.example".auth]
+  username = "leak-user"
+  password = "leak-cri-password"
+  auth = "bGVhay1hdXRo"
+  identitytoken = "leak-identity"
+server = "https://harbor.example"
+[host."https://harbor.example"]
+  capabilities = ["pull", "resolve"]
+  skip_verify = true
+  ca = "/etc/containerd/certs.d/harbor.example/ca.crt"
+  "password" = "leak-quoted"
+  header = { X-Api-Key = "leak-inline-header" }
+[host."https://harbor.example".header]
+  Authorization = [
+    "Basic bGVhay1tdWx0aWxpbmU=",
+  ]
+  x-registry-token = "leak-custom-header"
+[host."https://mirror.example"]
+  override_path = true
+`
+	cmd := exec.Command("sh", "-c", Prelude()+"\nmasktoml")
+	cmd.Stdin = strings.NewReader(toml)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("sh: %v\n%s", err, out)
+	}
+	got := string(out)
+	for _, leak := range []string{"leak-user", "leak-cri-password", "bGVhay1hdXRo", "leak-identity", "leak-quoted", "leak-inline-header", "bGVhay1tdWx0aWxpbmU", "leak-custom-header"} {
+		if strings.Contains(got, leak) {
+			t.Errorf("%s leaks:\n%s", leak, got)
+		}
+	}
+	for _, keep := range []string{`server = "https://harbor.example"`, `skip_verify = true`, `ca = "/etc/containerd/certs.d/harbor.example/ca.crt"`,
+		`[host."https://harbor.example".header]`, `Authorization = "<masked>"`, `[host."https://mirror.example"]`, `override_path = true`, `capabilities = ["pull", "resolve"]`} {
+		if !strings.Contains(got, keep) {
+			t.Errorf("%q lost:\n%s", keep, got)
+		}
+	}
+}

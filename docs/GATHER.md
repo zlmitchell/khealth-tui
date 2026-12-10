@@ -174,7 +174,7 @@ Review a bundle before it leaves your organisation. What is left out or masked:
 - **Helm values** in `snapshot.json`, and `valuesContent` / `chartContent` in HelmChart and HelmChartConfig: not collected.
 - **Every object:** `managedFields` and the `kubectl.kubernetes.io/last-applied-configuration` annotation are removed. The annotation is a full copy of the object, env values included.
 - **Env values** whose name looks like a credential (`pass`, `secret`, `token`, `key`, `cred`, `auth`, `private`) are masked in every pod and pod template. `valueFrom` references are kept.
-- **Config dumps** go through the probe's `mask` / `maskreg`. On top of that, flags and env lines naming a token, password or secret are masked, as are `password` / `auth` / `token` keys in TOML.
+- **Config dumps** go through the probe's `mask` / `maskreg`. On top of that, flags and env lines naming a token, password or secret are masked, and containerd's TOML (config.toml, hosts.toml) goes through `masktoml`: the registry login keys (`username`, `password`, `auth`, `identitytoken`, `registrytoken`, `token`, quoted or not) and every value of a `[host."…".header]` table, where an `Authorization` header carries the login.
 
 Pod and journal logs are copied as they are: an application that logs its own secrets will have them in the bundle.
 

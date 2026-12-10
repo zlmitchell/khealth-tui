@@ -74,7 +74,6 @@ jctl() { { $TO journalctl --no-pager -o short-iso-precise "$@" 2>/dev/null || $T
 # args of any flag naming a token or password, and TOKEN=/PASSWORD= env
 # lines (unit files, env files), on top of mask's YAML keys
 maskargs() { sed -E 's/(--?[A-Za-z0-9_-]*(token|password|secret)[A-Za-z0-9_-]*[= ])[^ ",]+/\1<masked>/Ig; s/^([A-Za-z0-9_]*(TOKEN|PASSWORD|SECRET)[A-Za-z0-9_]*=).*/\1<masked>/I'; }
-masktoml() { sed -E 's/^([[:space:]]*(password|username|auth|identitytoken|token|registrytoken)[[:space:]]*=).*/\1 "<masked>"/'; }
 exists() { [ -e "$1" ]; }
 
 # --- what this node is --------------------------------------------------

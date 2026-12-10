@@ -100,6 +100,24 @@ maskmanifest() {
   ' "$1" | mask /dev/stdin
 }
 maskreg() { sed -E 's/^([[:space:]]*"?(password|username|token|auth|identitytoken)"?[[:space:]]*:).*/\1 <masked>/; s/"(password|username|token|auth|identitytoken)"[[:space:]]*:[[:space:]]*"([^"\\]|\\.)*"/"\1":"<masked>"/g' "$1"; }
+# masktoml: containerd's config.toml and certs.d/*/hosts.toml (files, or
+# stdin). Registry logins (username, password, auth, identitytoken,
+# registrytoken, token), with the key quoted or not, an inline header table,
+# and every value of a [host."..".header] table: containerd sends those
+# headers to the registry, Authorization among them. A masked value that
+# spans lines (a multi-line array) is dropped up to its closing bracket.
+masktoml() { awk -v sq="'" '
+cont { if ($0 ~ /]/) cont = 0; next }
+/^[[:space:]]*\[/ { hdr = ($0 ~ /\.header\][[:space:]]*$/); print; next }
+/=/ {
+  k = $0; sub(/=.*/, "", k); gsub("[[:space:]\"" sq "]", "", k)
+  if (hdr || tolower(k) ~ /^(username|password|auth|identitytoken|registrytoken|token|header|authorization)$/) {
+    v = $0; sub(/^[^=]*=[[:space:]]*/, "", v)
+    if (v ~ /^\[/ && v !~ /]/) cont = 1
+    sub(/=.*/, "= \"<masked>\"")
+  }
+}
+{ print }' "$@"; }
 # crictl and the CRI socket: rke2 ships its own binary, k3s wraps it, kubeadm
 # nodes have the distro package. Used by the heavy tier (images, containers),
 # the registry pull dry run in preflight.sh and the log bundle (gather.sh).
@@ -435,7 +453,7 @@ done
 sec CONTAINERDREG
 for d in /var/lib/rancher/rke2/agent/etc/containerd/certs.d /var/lib/rancher/k3s/agent/etc/containerd/certs.d /etc/containerd/certs.d; do
   [ -d "$d" ] || continue
-  for h in "$d"/*; do [ -d "$h" ] || continue; echo "--- $h/hosts.toml"; grep -viE 'password|username' "$h/hosts.toml" 2>/dev/null; done
+  for h in "$d"/*; do [ -d "$h" ] || continue; echo "--- $h/hosts.toml"; masktoml "$h/hosts.toml" 2>/dev/null; done
 done
 # config.toml can pull in conf.d overrides through `imports`, so ask containerd
 # for the effective config; the file itself is the fallback and misses those.
